@@ -1,0 +1,133 @@
+import re
+
+def parse(literal):
+    negative = literal.startswith("~")
+    literal = literal.lstrip("~")
+    predicate, args = literal.split("(")
+    args = args.rstrip(")").split(",")
+    return negative, predicate, args
+
+
+def is_variable(x):
+    return x.islower()
+
+
+def unify(args1, args2):
+    if len(args1) != len(args2):
+        return None
+
+    substitution = {}
+
+    for a, b in zip(args1, args2):
+        a = substitution.get(a, a)
+        b = substitution.get(b, b)
+
+        if a == b:
+            continue
+        elif is_variable(a):
+            substitution[a] = b
+        elif is_variable(b):
+            substitution[b] = a
+        else:
+            return None
+
+    return substitution
+
+
+def substitute(literal, substitution):
+    for var, value in substitution.items():
+        literal = re.sub(r'\b' + var + r'\b',
+                         value, literal)
+    return literal
+
+
+def resolve(c1, c2):
+    for l1 in c1:
+        for l2 in c2:
+            n1, p1, a1 = parse(l1)
+            n2, p2, a2 = parse(l2)
+
+            if p1 == p2 and n1 != n2:
+                sub = unify(a1, a2)
+
+                if sub is not None:
+                    remaining = (c1 - {l1}) | (c2 - {l2})
+
+                    resolvent = {
+                        substitute(l, sub)
+                        for l in remaining
+                    }
+
+                    return resolvent, sub
+
+    return None, None
+
+
+def display(clause):
+    return " V ".join(sorted(clause)) if clause else "{}"
+
+
+def resolution(kb, query):
+    current = {query}
+
+    print("Negated Query:", display(current))
+    print("\nResolution Steps:")
+
+    visited = set()
+    step = 1
+
+    while current:
+        visited.add(frozenset(current))
+        found = False
+
+        for clause in kb:
+            result, sub = resolve(current, clause)
+
+            if result is not None:
+                if frozenset(result) in visited:
+                    continue
+
+                print("\nStep", step)
+                print("Clause 1:", display(current))
+                print("Clause 2:", display(clause))
+                print("Substitution:", sub)
+                print("Resolvent:", display(result))
+
+                if not result:
+                    print("\nEmpty clause obtained.")
+                    print("Contradiction found.")
+                    print("Hence, John likes Peanuts is PROVED.")
+                    return True
+
+                current = result
+                step += 1
+                found = True
+                break
+
+        if not found:
+            print("\nQuery could not be proved.")
+            return False
+
+
+kb = [
+    {"~food(x)", "likes(John,x)"},
+    {"food(Apple)"},
+    {"food(Vegetables)"},
+    {"~eats(y,z)", "killed(y)", "food(z)"},
+    {"eats(Anil,Peanuts)"},
+    {"alive(Anil)"},
+    {"~eats(Anil,w)", "eats(Harry,w)"},
+    {"~alive(k)", "~killed(k)"},
+    {"killed(g)", "alive(g)"}
+]
+
+query = "~likes(John,Peanuts)"
+
+print("Knowledge Base:")
+
+for i, clause in enumerate(kb, 1):
+    print(i, ":", display(clause))
+
+print()
+
+resolution(kb, query)
