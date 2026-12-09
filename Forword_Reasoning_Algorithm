@@ -1,0 +1,53 @@
+facts = {
+    ("American", "Robert"),
+    ("Missile", "T1"),
+    ("Owns", "A", "T1"),
+    ("Enemy", "A", "America")
+}
+
+def forward_chaining(facts):
+
+    for fact in list(facts):
+        if fact[0] == "Enemy" and fact[2] == "America":
+            facts.add(("Hostile", fact[1]))
+
+    for fact in list(facts):
+        if fact[0] == "Missile":
+            facts.add(("Weapon", fact[1]))
+
+    for fact in list(facts):
+        if fact[0] == "Missile":
+            missile = fact[1]
+
+            if ("Owns", "A", missile) in facts:
+                facts.add(("Sells", "Robert", missile, "A"))
+
+    for fact in list(facts):
+        if fact[0] == "Sells":
+            person = fact[1]
+            weapon = fact[2]
+            country = fact[3]
+
+            if (
+                ("American", person) in facts
+                and ("Weapon", weapon) in facts
+                and ("Hostile", country) in facts
+            ):
+                facts.add(("Criminal", person))
+
+    return facts
+
+
+result = forward_chaining(facts)
+
+print("Knowledge Base after Forward Chaining:")
+
+for fact in sorted(result):
+    print(fact)
+
+query = ("Criminal", "Robert")
+
+if query in result:
+    print("\nGoal Proved: Robert is a Criminal")
+else:
+    print("\nGoal Not Proved")
